@@ -211,6 +211,15 @@ class Store:
             ).fetchall()
         return [GameRow(**dict(r)) for r in rows]
 
+    def last_color(self, player: str, source: str = "nemesis") -> int | None:
+        """The colour the player had in their latest game from `source` (1 = white). Games saved
+        in the same second are told apart by the order they were saved in."""
+        with self._lock:
+            row = self.conn.execute(
+                "SELECT color FROM games WHERE player=? AND source=? ORDER BY played_at DESC, rowid DESC LIMIT 1",
+                (player.lower(), source)).fetchone()
+        return None if row is None else row["color"]
+
     def moves(self, game_id: str) -> list[MoveRow]:
         with self._lock:
             rows = self.conn.execute(

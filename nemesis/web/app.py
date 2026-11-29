@@ -178,8 +178,8 @@ def side_for(store: Store, player: str, choice: str) -> chess.Color:
     if choice == "random":
         return random.choice(chess.COLORS)
     if choice == "alternate":
-        played = [g for g in store.games(player) if g.source == "nemesis"]
-        return chess.WHITE if not played else not bool(played[-1].color)
+        last = store.last_color(player)
+        return chess.WHITE if last is None else not bool(last)
     return chess.BLACK if choice == "black" else chess.WHITE
 
 
