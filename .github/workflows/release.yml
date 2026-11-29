@@ -25,7 +25,7 @@ jobs:
         include:
           - os: windows-latest
             name: Windows
-          - os: macos-14
+          - os: macos-15        # Apple Silicon (arm64); macos-14 jobs stopped getting runners in Nov 2026
             name: Mac-AppleSilicon
           - os: macos-15-intel
             name: Mac-Intel
