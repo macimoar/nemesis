@@ -48,19 +48,33 @@ def test_guessing_the_pin_gets_locked_out(app):
     assert s.try_pin("10.0.0.10", s.pin)[0]                            # other devices aren't affected
 
 
+def _stand_in_address() -> str:
+    """An address to stand in for the Wi-Fi one. Linux answers on all of 127.0.0.0/8, so an
+    iPad can be faked from a second address; macOS only has 127.0.0.1."""
+    import socket
+    with socket.socket() as sock:
+        try:
+            sock.bind(("127.0.0.2", 0))
+            return "127.0.0.2"
+        except OSError:
+            return "127.0.0.1"
+
+
 def test_sharing_opens_a_second_listener_and_is_remembered(app, tmp_path, monkeypatch):
-    monkeypatch.setattr(share, "lan_address", lambda: "127.0.0.2")       # stands in for the Wi-Fi address
+    addr = _stand_in_address()
+    monkeypatch.setattr(share, "lan_address", lambda: addr)
     s = app.state.sharing
-    s.started(free_port("127.0.0.2"))
+    s.started(free_port(addr))
     st = s.start()
     try:
-        assert st["on"] and st["url"] == f"http://127.0.0.2:{s.port}"
-        # From another address, as an iPad would connect: reachable, and PIN-protected.
-        ipad = dict(transport=httpx.HTTPTransport(local_address="127.0.0.3"), trust_env=False)
-        with httpx.Client(**ipad) as c:
-            assert c.get(f"{st['url']}/api/health").status_code == 401
-        with httpx.Client(cookies={share.COOKIE: s.pin}, **ipad) as c:
+        assert st["on"] and st["url"] == f"http://{addr}:{s.port}"
+        with httpx.Client(cookies={share.COOKIE: s.pin}, trust_env=False) as c:
             assert c.get(f"{st['url']}/api/health").json() == {"app": "nemesis"}
+        if addr != "127.0.0.1":
+            # From another address, as an iPad would connect: reachable, and PIN-protected.
+            ipad = dict(transport=httpx.HTTPTransport(local_address="127.0.0.3"), trust_env=False)
+            with httpx.Client(**ipad) as c:
+                assert c.get(f"{st['url']}/api/health").status_code == 401
     finally:
         s.stop()
     assert not s.on and not s.status()["wanted"]
