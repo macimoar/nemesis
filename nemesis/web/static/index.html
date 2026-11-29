@@ -229,7 +229,7 @@
   <section class="panel">
     <div class="row" style="margin-top:0">
       <label>Player <select id="player"></select></label>
-      <label>You play <select id="color"><option value="white">White</option><option value="black">Black</option></select></label>
+      <label>You play <select id="color"><option value="white">White</option><option value="black">Black</option><option value="random">Random</option><option value="alternate" title="The other colour from your last game">Alternate</option></select></label>
       <button id="newgame">New game</button>
     </div>
     <div class="row">
@@ -1073,12 +1073,15 @@ $("newgame").onclick = async () => {
   if (puz) exitPuzzles(false);
   if (explore) exitExplore();
   if (ana) exitAnalysis();
-  flipped = $("color").value === "black";
+  flipped = $("color").value === "black";   // Random and Alternate: set once the server has chosen
   selected = null; premove = null; view = null;
   $("status").textContent = "Starting…";
-  try { game = await api("/api/games", { player, color: $("color").value, risk: $("risk").value / 100, commentary: $("commentary").value, elo: +$("strength").value || null, tc: $("tc").value || null, opponent: $("opponent").value || null }); update(); }
+  try { game = await api("/api/games", { player, color: $("color").value, risk: $("risk").value / 100, commentary: $("commentary").value, elo: +$("strength").value || null, tc: $("tc").value || null, opponent: $("opponent").value || null });
+        flipped = game.human === "black"; update(); }
   catch (e) { $("status").textContent = e.message; }
 };
+try { const saved = localStorage.getItem("nemesis-color"); if (saved) $("color").value = saved; } catch (e) {}
+$("color").onchange = () => { try { localStorage.setItem("nemesis-color", $("color").value); } catch (e) {} };
 $("resign").onclick = async () => { if (game) { game = await api(`/api/games/${game.id}/resign`, {}); update(); } };
 $("flip").onclick = () => { flipped = !flipped; render(); if (game) renderEval(); };
 

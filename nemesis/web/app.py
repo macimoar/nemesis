@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import random
 import re
 import threading
 import time
@@ -67,7 +68,7 @@ class ImportReq(BaseModel):
 
 class NewGameReq(BaseModel):
     player: str
-    color: str = "white"      # the human's colour
+    color: str = "white"      # the human's colour: white | black | random | alternate
     risk: float = 0.5
     deep: bool = False
     commentary: str = "xray"  # xray | poker
@@ -169,6 +170,17 @@ class Game:
         if not self.finished and self.board.turn == color:
             left -= time.monotonic() - self.turn_started
         return max(0.0, left)
+
+
+def side_for(store: Store, player: str, choice: str) -> chess.Color:
+    """Your colour for a new game. "alternate" swaps from your last recorded game against
+    Nemesis (white if there's none), so it alternates on every device you play from."""
+    if choice == "random":
+        return random.choice(chess.COLORS)
+    if choice == "alternate":
+        played = [g for g in store.games(player) if g.source == "nemesis"]
+        return chess.WHITE if not played else not bool(played[-1].color)
+    return chess.BLACK if choice == "black" else chess.WHITE
 
 
 def create_app(db: str | Path = DEFAULT_DB, depth: int = 10) -> FastAPI:
@@ -518,7 +530,7 @@ def create_app(db: str | Path = DEFAULT_DB, depth: int = 10) -> FastAPI:
         tc = timecontrol.parse(req.tc)
         engine = Nemesis(store, req.player, risk=req.risk, deep=req.deep, analyzer=get_analyzer(),
                          mode=req.commentary, elo=req.elo or None, tc=timecontrol.category(tc))
-        human = chess.WHITE if req.color == "white" else chess.BLACK
+        human = side_for(store, req.player, req.color)
         g = Game(id=uuid.uuid4().hex[:10], player=req.player.lower(), human=human, engine=engine, tc=tc)
         if req.opponent:
             if store.load_model(req.opponent.lower()) is None:
